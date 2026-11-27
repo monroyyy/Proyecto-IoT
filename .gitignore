@@ -1,0 +1,9 @@
+node_modules/
+TeoEco_Act2_Monroy_Peña_Abril_Ixshel.pdf
+.DS_Store
+Thumbs.db
+*.log
+package.json
+package-lock.json
+GUIA_EXPOSICION_PROYECTO.txt
+mosquitto/config/passwd
