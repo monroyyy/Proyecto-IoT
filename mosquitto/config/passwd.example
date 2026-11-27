@@ -1,0 +1,15 @@
+# Archivo de ejemplo para credenciales de Eclipse Mosquitto
+# NO subas el archivo real `mosquitto/config/passwd` a un repositorio público.
+#
+# Para generar el archivo real `mosquitto/config/passwd` con contraseñas nuevas y cifradas (PBKDF2-SHA512):
+#
+# 1. Levanta el contenedor de Mosquitto:
+#    docker compose up -d mosquitto
+#
+# 2. Crea el archivo y agrega cada usuario (te pedirá ingresar una contraseña nueva para cada uno):
+#    docker exec -it broker_mqtt_brazo mosquitto_passwd -c /mosquitto/config/passwd esp32_brazo
+#    docker exec -it broker_mqtt_brazo mosquitto_passwd /mosquitto/config/passwd nodered_app
+#    docker exec -it broker_mqtt_brazo mosquitto_passwd /mosquitto/config/passwd mando_maestro
+#
+# 3. Reinicia el broker para aplicar los cambios:
+#    docker compose restart mosquitto
