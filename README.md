@@ -1,35 +1,91 @@
-# TeleBrazo 🤖
+# Gemelo Digital (Digital Twin) — Brazo Robótico de 5 Grados de Libertad (5-DOF)
 
-**TeleBrazo** es un sistema robótico teleoperado de 5 ejes, diseñado para ofrecer un control fluido y preciso a distancia con muy baja latencia. El proyecto integra un control de hardware físico con una arquitectura IoT moderna, proporcionando además capacidades de telemetría en tiempo real y visualización remota mediante un gemelo digital.
+Arquitectura completa de **Gemelo Digital IoT** para el control, simulación 3D interactiva en tiempo real, grabación de rutinas y mantenimiento predictivo (odometría angular) de un brazo robótico de 5 grados de libertad (5 servomotores **MG996R** controlados mediante driver **PCA9685** I2C de 12 bits y **ESP32**), con operación 100% local/offline y soporte responsivo para dispositivos móviles.
 
-## 👥 Equipo de Trabajo
-- **Jorge Monroy Peña** -
-- **Diana Laura Pérez** -
-- **Edgar Rodríguez** -
+---
 
-## 🎯 Propósito del Proyecto y Problema que Resuelve
-En entornos industriales, peligrosos o de difícil acceso (como manejo de materiales tóxicos, zonas de desastre o procesos de manufactura remota), la intervención humana directa representa un riesgo crítico. **TeleBrazo** resuelve este problema al permitir que un operador controle un brazo robótico a distancia de manera intuitiva (replicación de movimiento 1:1), sin sacrificar la retroalimentación. 
+## 1. Arquitectura del Sistema
 
-A diferencia de los brazos teleoperados tradicionales, TeleBrazo no actúa a ciegas:
-1. Extrae **telemetría** constante de los motores (consumo eléctrico y precisión de ángulo) para anticipar fallos o atascos mecánicos antes de que sucedan.
-2. Proporciona una interfaz web con un **gemelo digital en 3D** y video en tiempo real, mejorando radicalmente la conciencia situacional del operador remoto.
+```text
+[ Navegador Web (PC / Móvil) ]
+       │  HTTP / WebSocket (puerto 1880) — Three.js servido localmente (100% Offline)
+       ▼
+[ Docker: Node-RED (nodered_brazo) ] ◄──► Persistencia de rutinas JSON y telemetría CSV
+       │  MQTT autenticado (puerto 1883)
+       ▼
+[ Docker: Eclipse Mosquitto (broker_mqtt_brazo) ]
+       │  Wi-Fi (Hotspot local o LAN) — Tópicos: brazo/comando, brazo/estado, brazo/lwt
+       ▼
+[ ESP32 Brazo (brazo_iot.ino) ] ──► I2C (PCA9685 50 Hz) ──► 5x Servomotores MG996R
+       ▲
+       └──► (Opcional / Contingencia) [ ESP32 Mando Maestro (mando_maestro.ino) ]
+            Teleoperación física por potenciómetros vía MQTT o ESP-NOW P2P (< 3 ms)
+```
 
-## ⚙️ ¿Cómo funciona?
-El sistema está dividido en tres capas principales:
+---
 
-1. **Capa Física (Maestro y Esclavo):**
-   - El operador mueve un brazo controlador (Maestro). Un ESP32 lee los ángulos de las articulaciones mediante potenciómetros.
-   - Las señales se envían de forma asíncrona a través de WiFi mediante el protocolo **MQTT**.
-   - El brazo real (Esclavo), gobernado por otro ESP32, recibe estas señales e imita los movimientos usando servomotores. Al mismo tiempo, extrae datos de su esfuerzo físico y los devuelve.
-2. **Capa de Procesamiento (Backend y BD):**
-   - Un broker MQTT gestiona el tráfico de mensajes en tiempo real.
-   - Una API procesa la telemetría del esclavo y la almacena en una **Base de Datos de Series de Tiempo** (TSDB), lo que nos permite mantener un registro histórico milimétrico de la salud del brazo.
-3. **Capa de Interfaz (Frontend):**
-   - Un **Dashboard Web** consume los datos del backend para renderizar un modelo 3D que se mueve sincronizadamente con el brazo físico.
-   - El dashboard muestra gráficas de telemetría y un flujo de video para apoyar visualmente la operación.
+## 2. Características Principales Implementadas
 
-## 📂 Estructura del Repositorio
-- `/wiki`: Contiene toda la documentación detallada de cada componente (Hardware, Backend, MQTT, etc.).
-- `/spec`: Especificaciones de funcionalidades, planes y asignación de tareas del equipo.
+- **Gemelo Digital 3D en Tiempo Real (Three.js):** Cinemática directa en el navegador con sincronización bidireccional, cálculo de coordenadas TCP $(X, Y, Z)$, control táctil (órbita 360° con 1 dedo y zoom con 2 dedos) y diseño responsivo para móvil y escritorio.
+- **Operación 100% Offline:** La librería `three.min.js` se sirve directamente desde Node-RED (`/three.min.js`), eliminando la dependencia de internet durante demostraciones.
+- **Conexión Wi-Fi Dual Inteligente + OTA:** El firmware del brazo escanea redes al arrancar, priorizando el Hotspot local de la laptop y usando la red doméstica como respaldo; soporta actualizaciones inalámbricas (**ArduinoOTA**) y **Last Will and Testament (LWT)** en `brazo/lwt`.
+- **Seguridad MQTT:** Broker Mosquitto configurado con autenticación por usuario y contraseña (`allow_anonymous false`). Ver [`mosquitto/config/passwd.example`](mosquitto/config/passwd.example) para generar las credenciales locales.
+- **Mantenimiento Predictivo (Odómetro):** Seguimiento del recorrido angular acumulado por articulación para estimación de fatiga y vida útil nominal (15,000 ciclos).
+- **Rutinas Automatizadas:** Grabación, sincronización y reproducción rápida de secuencias de movimiento en formato JSON.
 
-Para conocer en detalle cada pieza del proyecto, dirígete a la [Wiki de Componentes](./wiki/Home.md).
+---
+
+## 3. Estructura del Proyecto
+
+```text
+proyecto-iot/
+├── docker-compose.yml                              # Orquestación Docker (Mosquitto + Node-RED)
+├── flows.json                                      # Flujos de Node-RED, Dashboard y Gemelo Digital 3D
+├── three.min.js                                    # Motor Three.js servido localmente para modo offline
+├── mosquitto/
+│   └── config/
+│       ├── mosquitto.conf                          # Configuración del broker MQTT (puerto 1883)
+│       └── passwd.example                          # Plantilla e instrucciones para generar credenciales MQTT
+├── firmware_esp32/
+│   ├── brazo_iot/
+│   │   └── brazo_iot.ino                           # Firmware principal del brazo (MQTT + OTA + PCA9685 + LWT)
+│   ├── mando_maestro/
+│   │   └── mando_maestro.ino                       # Firmware opcional de mando físico (Sync Interlock + EMA + ESP-NOW)
+│   └── calibrador_mando/
+│       └── calibrador_mando.ino                    # Utilidad de lectura ADC para calibrar postura HOME del mando
+├── rutinas_json/
+│   └── rutina_ejemplo_5dof.json                    # Rutina de ejemplo en formato JSON
+├── demo.json                                       # Secuencia de demostración grabada
+├── ejemplo.json                                    # Secuencia adicional de prueba
+├── historico_telemetria_brazo_5dof_1794198010087.csv # Registro exportado de telemetría
+├── GUIA_EXPOSICION_PROYECTO.md                     # Guía técnica y guion de exposición del proyecto
+└── README.md                                       # Documentación principal
+```
+
+---
+
+## 4. Calibración Real de Servos en el Brazo (`brazo_iot.ino`)
+
+Calibración de pulsos del driver **PCA9685** a 50 Hz integrada en el firmware:
+- **Límites Mínimos (`servoMinTicks`):** `{ 150, 80, 150, 150, 150 }`
+- **Límites Máximos (`servoMaxTicks`):** `{ 500, 500, 500, 500, 500 }`
+- **Posición HOME Calibrada (`servoHomeTicks`):** `{ 382, 94, 264, 402, 239 }`
+- **LEDs de Estado:** GPIO 25 (Rojo), GPIO 26 (Verde), GPIO 27 (Azul), GPIO 14 (Auxiliar).
+
+---
+
+## 5. Encendido de la Infraestructura Docker
+
+```powershell
+# Iniciar servicios (Mosquitto :1883 y Node-RED :1880)
+docker compose up -d
+
+# Dashboard Web del Gemelo Digital 3D
+http://localhost:1880/ui
+
+# Editor de Flujos Node-RED
+http://localhost:1880/
+
+# Detener contenedores y liberar puertos al terminar
+docker compose stop
+```
