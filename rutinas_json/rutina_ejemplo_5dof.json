@@ -1,0 +1,52 @@
+{
+  "nombre": "rutina_pick_and_place",
+  "descripcion": "Secuencia de demostración 5-DOF: Home -> Aproximación -> Agarre -> Elevación -> Giro Base -> Soltar -> Home",
+  "fecha_creacion": "2026-11-08T21:03:00-06:00",
+  "version_formato": "1.0",
+  "hardware": "ESP32 + PCA9685 (50Hz)",
+  "total_pasos": 6,
+  "pasos": [
+    {
+      "paso": 1,
+      "etiqueta": "Posición HOME",
+      "angulos": { "s1": 114, "s2": 16, "s3": 67, "s4": 122, "s5": 54 },
+      "ticks": [382, 120, 264, 402, 239],
+      "duracion_ms": 1000
+    },
+    {
+      "paso": 2,
+      "etiqueta": "Descenso a objeto (Pinza abierta)",
+      "angulos": { "s1": 114, "s2": 48, "s3": 110, "s4": 122, "s5": 54 },
+      "ticks": [382, 204, 392, 402, 239],
+      "duracion_ms": 1100
+    },
+    {
+      "paso": 3,
+      "etiqueta": "Cerrar Pinza (Agarre)",
+      "angulos": { "s1": 114, "s2": 48, "s3": 110, "s4": 122, "s5": 145 },
+      "ticks": [382, 204, 392, 402, 456],
+      "duracion_ms": 800
+    },
+    {
+      "paso": 4,
+      "etiqueta": "Elevar y Girar Base",
+      "angulos": { "s1": 65, "s2": 22, "s3": 75, "s4": 90, "s5": 145 },
+      "ticks": [265, 136, 288, 325, 456],
+      "duracion_ms": 1200
+    },
+    {
+      "paso": 5,
+      "etiqueta": "Abrir Pinza (Liberar objeto)",
+      "angulos": { "s1": 65, "s2": 38, "s3": 95, "s4": 90, "s5": 54 },
+      "ticks": [265, 178, 347, 325, 239],
+      "duracion_ms": 900
+    },
+    {
+      "paso": 6,
+      "etiqueta": "Retorno a HOME",
+      "angulos": { "s1": 114, "s2": 16, "s3": 67, "s4": 122, "s5": 54 },
+      "ticks": [382, 120, 264, 402, 239],
+      "duracion_ms": 1100
+    }
+  ]
+}
