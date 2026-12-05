@@ -1,0 +1,39 @@
+name: CI Validación IoT
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  validate:
+    name: Validar JSON, Docker Compose y Seguridad
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Validar sintaxis de archivos JSON (Node-RED y Rutinas)
+        run: |
+          python3 - << 'EOF'
+          import glob, json, sys
+
+          files = ["flows.json"] + glob.glob("rutinas_json/*.json")
+          for f in files:
+              with open(f, "r", encoding="utf-8") as fp:
+                  json.load(fp)
+              print(f"OK JSON: {f}")
+          EOF
+
+      - name: Validar configuración de Docker Compose
+        run: docker compose -f docker-compose.yml config -q
+
+      - name: Verificar ausencia de archivo de credenciales reales
+        run: |
+          if [ -f "mosquitto/config/passwd" ]; then
+            echo "ERROR: mosquitto/config/passwd no debe subirse al repositorio."
+            exit 1
+          fi
+          echo "OK: No hay archivo passwd con credenciales reales."
