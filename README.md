@@ -12,7 +12,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/monroyyy/Proyecto-IoT/ci.yml?branch=master&style=for-the-badge&label=CI%20Validation)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 
-[🎥 Video Demo](#-demostración-en-video) • [🏗️ Arquitectura](#-arquitectura-del-sistema) • [📸 Capturas](#-capturas-del-sistema) • [🔐 Seguridad](#-ciberseguridad-y-resiliencia) • [🚀 Instalación](#-instalación-y-ejecución)
+[🎥 Video Demo](#-demostración-en-video) • [🏗️ Arquitectura](#-arquitectura-y-flujo-del-sistema) • [📸 Capturas](#-capturas-del-sistema) • [🔐 Seguridad](#-ciberseguridad-y-resiliencia) • [🚀 Instalación](#-instalación-y-ejecución)
 
 </div>
 
@@ -55,22 +55,39 @@ En la demostración se observa al brazo robótico físico ejecutando una rutina 
 
 ---
 
-## 🏗️ Arquitectura del Sistema
+## 🏗️ Arquitectura y Flujo del Sistema
 
-```text
-[ Navegador Web (PC / Móvil) ]
-       │  HTTP / WebSocket (puerto 1880) — Three.js servido localmente (100% Offline)
-       ▼
-[ Docker: Node-RED (nodered_brazo) ] ◄──► Persistencia de rutinas JSON y telemetría CSV
-       │  MQTT autenticado (puerto 1883)
-       ▼
-[ Docker: Eclipse Mosquitto (broker_mqtt_brazo) ]
-       │  Wi-Fi (Hotspot local o LAN) — Tópicos: brazo/comando, brazo/estado, brazo/lwt
-       ▼
-[ ESP32 Brazo (brazo_iot.ino) ] ──► I2C (PCA9685 50 Hz) ──► 5x Servomotores MG996R
-       ▲
-       └──► (Opcional / Contingencia) [ ESP32 Mando Maestro (mando_maestro.ino) ]
-            Teleoperación física por potenciómetros vía MQTT o ESP-NOW P2P (< 3 ms)
+```mermaid
+flowchart TB
+    subgraph UI["🖥️ Capa de Visualización y Control (100% Offline)"]
+        WEB["Navegador Web (PC / Móvil 390×844)<br/>Gemelo Digital 3D (Three.js) + Sliders + Odómetro"]
+    end
+
+    subgraph DOCKER["🐳 Infraestructura Edge Local (Docker · iot_brazo_net)"]
+        NR["Node-RED (:1880)<br/>Orquestador de Flujos, Servidor /three.min.js<br/>y Persistencia JSON / CSV"]
+        MQTT["Eclipse Mosquitto (:1883)<br/>Broker MQTT Autenticado (PBKDF2-SHA512)"]
+    end
+
+    subgraph HW["🦾 Hardware Físico (Brazo Robótico 5-DOF)"]
+        ESP["ESP32 Brazo (brazo_iot.ino)<br/>Wi-Fi Dual + ArduinoOTA + LWT"]
+        PCA["Driver PCA9685 (I2C · 50 Hz · 12-bit)"]
+        SERVOS["5× Servomotores MG996R<br/>(Base, Hombro, Codo, Muñeca, Pinza)"]
+    end
+
+    subgraph CTRL["🎮 Teleoperación Física (Opcional / Contingencia)"]
+        MANDO["ESP32 Mando Maestro (mando_maestro.ino)<br/>5× Potenciómetros + Filtro EMA + Pose Sync Interlock"]
+    end
+
+    WEB <-->|"HTTP / WebSocket (:1880)"| NR
+    NR -->|"Publish: brazo/comando"| MQTT
+    MQTT -->|"Subscribe: brazo/estado · brazo/lwt · brazo/metricas"| NR
+
+    MQTT <-->|"Wi-Fi (LAN o Hotspot local)"| ESP
+    ESP -->|"Bus I2C (0x40)"| PCA
+    PCA -->|"PWM Calibrado"| SERVOS
+
+    MANDO -->|"Vía Normal: Wi-Fi MQTT (brazo/comando)"| MQTT
+    MANDO -.->|"Contingencia Offline: ESP-NOW P2P (latencia menor a 3 ms)"| ESP
 ```
 
 ---
@@ -123,7 +140,6 @@ Proyecto-IoT/
 │   ├── demo.json                           # Secuencia de demostración grabada
 │   └── ejemplo.json                        # Secuencia adicional de prueba
 └── docs/
-    ├── GUIA_EXPOSICION_PROYECTO.md         # Guía técnica y guion de exposición del proyecto
     ├── assets/                             # Capturas del sistema para documentación
     └── datos/
         └── historico_telemetria_brazo_5dof.csv # Registro exportado de telemetría

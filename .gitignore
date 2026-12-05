@@ -6,4 +6,5 @@ Thumbs.db
 package.json
 package-lock.json
 GUIA_EXPOSICION_PROYECTO.txt
+docs/GUIA_EXPOSICION_PROYECTO.md
 mosquitto/config/passwd
